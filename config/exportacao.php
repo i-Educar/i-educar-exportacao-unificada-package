@@ -44,7 +44,14 @@ return [
     */
     'assinatura_digital' => [
         'habilitado' => (bool) env('EXPORTACAO_LIBRESIGN', true),
-        'falhar_silencioso' => (bool) env('EXPORTACAO_LIBRESIGN_SOFT', true),
+        // Em produção o default é falha dura (fila obrigatória). Soft só com EXPORTACAO_LIBRESIGN_SOFT=true.
+        'falhar_silencioso' => filter_var(
+            env(
+                'EXPORTACAO_LIBRESIGN_SOFT',
+                in_array((string) env('APP_ENV', 'production'), ['local', 'testing', 'development'], true)
+            ),
+            FILTER_VALIDATE_BOOL
+        ),
     ],
 
     /*
