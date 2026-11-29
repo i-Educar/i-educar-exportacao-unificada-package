@@ -193,7 +193,12 @@ final class EmissorDocumento
                     'url_validacao_exportacao' => $doc->urlValidacao,
                     'origem' => 'exportacao_unificada',
                     'status_documento' => 'Em emissão',
-                ], $metaAssinatura),
+                    // Documentos institucionais com responsáveis escolhidos entram na fila;
+                    // não concluem a assinatura na mesma request da emissão.
+                    'assinar_imediatamente' => false,
+                ], $metaAssinatura, [
+                    'assinar_imediatamente' => false,
+                ]),
                 $arquivo->nomeArquivo(),
             );
             if ($res === null) {
@@ -264,10 +269,12 @@ final class EmissorDocumento
                     ->with('erro', 'O documento exige assinatura digital, mas não entrou na fila. Confira o LibreSign e tente novamente.');
             }
 
-            if ($arquivo->assinaturaPendente()) {
-                return redirect('/assinatura-digital/pedidos/'.$pedidoId)
-                    ->with('ok', 'Documento em emissão. O PDF oficial só fica disponível após todas as assinaturas.');
-            }
+            // Nunca devolve o PDF Dompdf desta request: o oficial sai só do pedido assinado.
+            $msg = $arquivo->assinaturaPendente()
+                ? 'Documento em emissão. O PDF oficial só fica disponível após todas as assinaturas.'
+                : 'Documento enviado à assinatura digital. Use Baixar no pedido quando o status estiver assinado.';
+
+            return redirect('/assinatura-digital/pedidos/'.$pedidoId)->with('ok', $msg);
         }
 
         return response($arquivo->conteudo, 200, [
