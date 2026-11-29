@@ -20,18 +20,6 @@
   $nLinhas = $tabela ? count($tabela->matriz()) : 0;
   $assinaturas = is_array($doc?->assinaturas ?? null) ? $doc->assinaturas : [];
   $nAssinaturas = count($assinaturas);
-  /*
-   Empurra assinaturas+validação para o fim da 1ª página sem estourar o fecho
-   para a 2ª. O cabeçalho institucional (~128px) reduz a área útil: reserva
-   explícita do fecho (assinaturas + QR) evita page-break do bloco inteiro.
-  */
-  $reservaFechoMm = min(92, max(58, 42 + $nAssinaturas * 9));
-  $utilMioloMm = 142; // A4 − cabeçalho alto − margem inferior − folga
-  $alturaTabelaEstMm = 26 + max(0, $nLinhas) * 6.2; // selo+título+thead+linhas
-  $alturaConteudoMm = (int) max(
-      (int) ceil($alturaTabelaEstMm),
-      (int) floor($utilMioloMm - $reservaFechoMm)
-  );
   // Só força 2ª página quando a tabela em si já ocupa quase toda a 1ª.
   $fechoNovaPagina = $nLinhas > 28;
 @endphp
@@ -53,7 +41,7 @@
     padding: 0 36px !important;
     box-sizing: border-box !important;
   }
-  .ar-content { padding-bottom: 4px !important; }
+  .ar-content { padding-bottom: 0 !important; }
 
   .ex-borda {
     position: fixed;
@@ -99,13 +87,10 @@
     font-weight: 700;
     text-transform: uppercase;
   }
-  .ex-miolo {
-    min-height: {{ max(24, $alturaConteudoMm) }}mm;
-  }
   .ex-fecho {
     page-break-inside: avoid;
     page-break-before: avoid;
-    margin-top: 6px;
+    margin-top: 8px;
   }
   .ex-assinaturas {
     page-break-inside: avoid;
@@ -123,7 +108,7 @@
 
 <div class="ex-borda"></div>
 
-<div class="ex-miolo">
+<div>
   <div class="ex-faixa"></div>
 
   <div style="height: 0.45em;" aria-hidden="true">&nbsp;</div>

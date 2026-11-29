@@ -108,7 +108,7 @@ final class LayoutInstitucional
   .logo { max-height:48px; max-width:96px; object-fit:contain; }
   .logo-placeholder { width:44px; height:44px; border-radius:10px; background:#0a7a8a; color:#fff; text-align:center; line-height:44px; font-size:1.2rem; font-weight:800; }
   .cabeca h1 { margin:0 0 2px; font-size:.92rem; color:var(--cor); text-transform:uppercase; letter-spacing:.04em; }
-  .cabeca .entidade { margin:0; font-size:1.05rem; font-weight:800; }
+  .cabeca .entidade { margin:0; font-size:.92rem; font-weight:700; }
   .cabeca .meta { margin:2px 0 0; color:var(--suave); font-size:.75rem; word-break:break-word; }
   .titulo-doc { margin:0 0 4px; font-size:1.15rem; }
   .sub { margin:0 0 10px; color:var(--suave); font-size:.85rem; white-space:pre-line; word-break:break-word; }
@@ -138,8 +138,8 @@ final class LayoutInstitucional
   <header class="cabeca">
     <div class="logos">{$logoE}{$logoD}</div>
     <div>
-      <h1>{$e($doc->secretaria)}</h1>
-      <p class="entidade">{$e($doc->entidade)}</p>
+      <h1>{$e(mb_strtoupper($doc->entidade, 'UTF-8'))}</h1>
+      <p class="entidade">{$e($doc->secretaria)}</p>
       <p class="meta">{$e($doc->sistema)}
         {$e($doc->moduloOrigem !== '' ? ' · '.$doc->moduloOrigem : '')}
         {$e($doc->emitidoEm ? ' · Emitido em '.$doc->emitidoEm : '')}
