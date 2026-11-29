@@ -21,6 +21,7 @@ final class ExportacaoModulo
      * @param  list<string>  $cabecalhos
      * @param  list<list<scalar|null>>  $linhas
      * @param  list<array{nome?:string,cargo:string,quando?:?string}>|null  $assinaturas
+     * @param  array<string,mixed>  $metaAssinatura
      */
     public static function download(
         string $titulo,
@@ -33,6 +34,7 @@ final class ExportacaoModulo
         ?string $nomeBase = null,
         bool $comValidacao = true,
         ?array $assinaturas = null,
+        array $metaAssinatura = [],
     ): Response|RedirectResponse {
         if (! self::disponivel()) {
             return redirect()->back()->with('erro', 'Módulo de exportação unificada não está instalado.');
@@ -66,6 +68,7 @@ final class ExportacaoModulo
             $comValidacao,
             $nomeBase ?? self::slug($moduloOrigem.'-'.$titulo),
             $assinaturas,
+            $metaAssinatura,
         );
     }
 

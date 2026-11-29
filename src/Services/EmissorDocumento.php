@@ -9,6 +9,7 @@ use iEducar\Packages\BuritiExportacaoUnificada\Support\ArquivoExportado;
 use iEducar\Packages\BuritiExportacaoUnificada\Support\DocumentoInstitucional;
 use iEducar\Packages\BuritiExportacaoUnificada\Support\Formato;
 use iEducar\Packages\BuritiExportacaoUnificada\Support\TabelaExportacao;
+use Illuminate\Http\RedirectResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
@@ -35,6 +36,9 @@ final class EmissorDocumento
     /**
      * @param  array{codigo?:string,url?:string,qr_data_uri?:?string}|null  $validacaoExistente
      */
+    /**
+     * @param  array<string,mixed>  $metaAssinatura
+     */
     public function emitir(
         TabelaExportacao $tabela,
         Formato|string|array $formato = Formato::Pdf,
@@ -44,6 +48,7 @@ final class EmissorDocumento
         ?array $assinaturas = null,
         ?string $nomeBase = null,
         ?array $validacaoExistente = null,
+        array $metaAssinatura = [],
     ): ArquivoExportado|array {
         $doc = DocumentoInstitucional::fromConfig(
             titulo: $tabela->titulo,
@@ -83,17 +88,20 @@ final class EmissorDocumento
         if (is_array($formato)) {
             $saida = [];
             foreach ($formato as $fmt) {
-                $saida[] = $this->gerarEEncaminhar($tabela, $fmt, $doc, $moduloOrigem, $nomeBase);
+                $saida[] = $this->gerarEEncaminhar($tabela, $fmt, $doc, $moduloOrigem, $nomeBase, $metaAssinatura);
             }
 
             return $saida;
         }
 
-        return $this->gerarEEncaminhar($tabela, $formato, $doc, $moduloOrigem, $nomeBase);
+        return $this->gerarEEncaminhar($tabela, $formato, $doc, $moduloOrigem, $nomeBase, $metaAssinatura);
     }
 
     /**
      * Gera o arquivo; no PDF com LibreSign, regenera com URL do validador LibreSign sob cada assinatura.
+     */
+    /**
+     * @param  array<string,mixed>  $metaAssinatura
      */
     private function gerarEEncaminhar(
         TabelaExportacao $tabela,
@@ -101,20 +109,23 @@ final class EmissorDocumento
         DocumentoInstitucional $doc,
         string $moduloOrigem,
         ?string $nomeBase,
+        array $metaAssinatura = [],
     ): ArquivoExportado {
         $htmlInstitucional = $this->layout->html($tabela, $doc);
         $linhasTexto = $this->layout->linhasTexto($tabela, $doc);
         $arquivo = $this->gerarUm($tabela, $formato, $doc, $htmlInstitucional, $linhasTexto, $nomeBase);
 
-        $ls = $this->encaminharLibreSignSeAplicavel($arquivo, $doc, $moduloOrigem);
+        $ls = $this->encaminharLibreSignSeAplicavel($arquivo, $doc, $moduloOrigem, $metaAssinatura);
         if ($ls === null) {
             return $arquivo;
         }
 
+        $pedidoId = (int) ($ls['pedido_id'] ?? 0) ?: null;
+        $statusPedido = isset($ls['status']) ? (string) $ls['status'] : 'aguardando';
         $urlLs = (string) ($ls['url_libresign'] ?? '');
         $uuid = (string) ($ls['uuid'] ?? '');
         if ($urlLs === '') {
-            return $arquivo;
+            return $arquivo->comPedido($pedidoId, $statusPedido);
         }
 
         if (class_exists(\iEducar\Packages\BuritiAssinaturaDigital\Support\BlocoAssinatura::class)) {
@@ -123,13 +134,14 @@ final class EmissorDocumento
                     $doc->assinaturas,
                     $urlLs,
                 ),
-                (int) ($ls['pedido_id'] ?? 0) ?: null,
+                $pedidoId,
             );
         }
 
         $htmlInstitucional = $this->layout->html($tabela, $doc);
         $linhasTexto = $this->layout->linhasTexto($tabela, $doc);
-        $arquivoFinal = $this->gerarUm($tabela, $formato, $doc, $htmlInstitucional, $linhasTexto, $nomeBase);
+        $arquivoFinal = $this->gerarUm($tabela, $formato, $doc, $htmlInstitucional, $linhasTexto, $nomeBase)
+            ->comPedido($pedidoId, $statusPedido);
 
         if ($uuid !== '' && class_exists(\iEducar\Packages\BuritiAssinaturaDigital\Services\LibreSign\LibreSignClient::class)) {
             try {
@@ -144,10 +156,15 @@ final class EmissorDocumento
     }
 
     /**
-     * @return array{uuid:string,url_libresign:string,pedido_id:int}|null
+     * @param  array<string,mixed>  $metaAssinatura
+     * @return array{uuid:string,url_libresign:string,pedido_id:int,status:string}|null
      */
-    private function encaminharLibreSignSeAplicavel(ArquivoExportado $arquivo, DocumentoInstitucional $doc, string $moduloOrigem): ?array
-    {
+    private function encaminharLibreSignSeAplicavel(
+        ArquivoExportado $arquivo,
+        DocumentoInstitucional $doc,
+        string $moduloOrigem,
+        array $metaAssinatura = [],
+    ): ?array {
         if (! (bool) config('exportacao.assinatura_digital.habilitado', true)) {
             return null;
         }
@@ -170,12 +187,13 @@ final class EmissorDocumento
                 $doc->titulo,
                 $arquivo->conteudo,
                 $doc->assinaturas,
-                [
+                array_merge([
                     'modulo_origem' => $moduloOrigem,
                     'codigo_validacao_exportacao' => $doc->codigoValidacao,
                     'url_validacao_exportacao' => $doc->urlValidacao,
                     'origem' => 'exportacao_unificada',
-                ],
+                    'status_documento' => 'Em emissão',
+                ], $metaAssinatura),
                 $arquivo->nomeArquivo(),
             );
             if ($res === null) {
@@ -193,6 +211,7 @@ final class EmissorDocumento
                 'uuid' => $uuid,
                 'url_libresign' => $urlLs,
                 'pedido_id' => (int) ($pedido['id'] ?? 0),
+                'status' => (string) ($pedido['status'] ?? 'aguardando'),
             ];
         } catch (Throwable $e) {
             if (! (bool) config('exportacao.assinatura_digital.falhar_silencioso', true)) {
@@ -209,6 +228,7 @@ final class EmissorDocumento
      */
     /**
      * @param  list<array{nome?:string,cargo:string,quando?:?string}>|null  $assinaturas
+     * @param  array<string,mixed>  $metaAssinatura
      */
     public function download(
         TabelaExportacao $tabela,
@@ -218,7 +238,11 @@ final class EmissorDocumento
         bool $comValidacao = true,
         ?string $nomeBase = null,
         ?array $assinaturas = null,
-    ): Response {
+        array $metaAssinatura = [],
+    ): Response|RedirectResponse {
+        $fmt = $formato instanceof Formato ? $formato : Formato::from(strtolower((string) $formato));
+        $exigeFila = $fmt === Formato::Pdf && is_array($assinaturas) && $assinaturas !== [];
+
         $arquivo = $this->emitir(
             $tabela,
             $formato,
@@ -227,8 +251,24 @@ final class EmissorDocumento
             $comValidacao,
             $assinaturas,
             $nomeBase,
+            null,
+            $metaAssinatura,
         );
         assert($arquivo instanceof ArquivoExportado);
+
+        if ($exigeFila) {
+            $pedidoId = (int) ($arquivo->pedidoAssinaturaId ?? 0);
+            if ($pedidoId <= 0) {
+                return redirect()
+                    ->back()
+                    ->with('erro', 'O documento exige assinatura digital, mas não entrou na fila. Confira o LibreSign e tente novamente.');
+            }
+
+            if ($arquivo->assinaturaPendente()) {
+                return redirect('/assinatura-digital/pedidos/'.$pedidoId)
+                    ->with('ok', 'Documento em emissão. O PDF oficial só fica disponível após todas as assinaturas.');
+            }
+        }
 
         return response($arquivo->conteudo, 200, [
             'Content-Type' => $arquivo->mime(),

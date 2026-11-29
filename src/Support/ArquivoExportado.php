@@ -8,7 +8,31 @@ final class ArquivoExportado
         public readonly string $conteudo,
         public readonly Formato $formato,
         public readonly string $nomeBase,
+        public readonly ?int $pedidoAssinaturaId = null,
+        public readonly ?string $statusAssinatura = null,
     ) {
+    }
+
+    public function comPedido(?int $pedidoAssinaturaId, ?string $statusAssinatura = null): self
+    {
+        return new self(
+            $this->conteudo,
+            $this->formato,
+            $this->nomeBase,
+            $pedidoAssinaturaId,
+            $statusAssinatura,
+        );
+    }
+
+    public function assinaturaPendente(): bool
+    {
+        if ($this->pedidoAssinaturaId === null || $this->pedidoAssinaturaId <= 0) {
+            return false;
+        }
+
+        $status = mb_strtolower(trim((string) $this->statusAssinatura));
+
+        return $status !== 'assinado';
     }
 
     public function nomeArquivo(): string
