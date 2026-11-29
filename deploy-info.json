@@ -1,9 +1,9 @@
 {
   "package": "i-educar-exportacao-unificada-package",
   "composer": "buriti/i-educar-exportacao-unificada-package",
-  "version": "0.3.7",
+  "version": "0.3.8",
   "sha": "pending",
   "full_sha": "pending",
-  "deployed_at": "2026-11-28T17:32:15Z",
+  "deployed_at": "2026-11-29T13:03:42Z",
   "source": "github-actions"
 }
